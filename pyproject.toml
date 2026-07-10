@@ -1,32 +1,32 @@
 [project]
-name = "fastapi-observability-scaffold"
-version = "0.1.0"
-description = "Production-quality FastAPI scaffold for observability dashboard backend"
-requires-python = ">=3.11"
+name = "fastapi-production-structured-scaffold"
+version = "1.0.0"
+requires-python = ">=3.12"
 dependencies = [
-  "fastapi>=0.115.0",
-  "uvicorn[standard]>=0.30.0",
-  "pydantic-settings>=2.4.0",
-  "SQLAlchemy[asyncio]>=2.0.32",
-  "asyncpg>=0.29.0",
-  "alembic>=1.13.2",
-  "google-cloud-bigquery>=3.25.0",
-  "redis>=5.0.8",
-  "python-json-logger>=2.0.7",
-  "opentelemetry-api>=1.26.0",
-  "opentelemetry-sdk>=1.26.0",
-  "opentelemetry-instrumentation-fastapi>=0.47b0",
-  "opentelemetry-exporter-otlp>=1.26.0",
-  "PyJWT>=2.9.0",
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.34,<1.0",
+  "pydantic>=2.10,<3.0",
+  "pydantic-settings>=2.7,<3.0",
+  "PyJWT[crypto]>=2.10,<3.0",
+  "pwdlib[argon2]>=0.2,<1.0",
+  "python-multipart>=0.0.20,<1.0",
+  "sqlalchemy[asyncio]>=2.0,<3.0",
+  "asyncpg>=0.30,<1.0",
+  "google-cloud-bigquery>=3.29,<4.0",
+  "structlog>=25.1,<26.0",
+  "opentelemetry-api>=1.30,<2.0",
+  "opentelemetry-sdk>=1.30,<2.0",
+  "opentelemetry-exporter-otlp-proto-grpc>=1.30,<2.0",
+  "opentelemetry-instrumentation-fastapi>=0.51b0,<1.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=8.3.0",
-  "pytest-asyncio>=0.23.8",
-  "httpx>=0.27.0",
-  "ruff>=0.6.2",
-  "mypy>=1.11.1",
+  "pytest>=8.3,<9",
+  "pytest-asyncio>=0.25,<1",
+  "pytest-cov>=6,<7",
+  "ruff>=0.9,<1",
+  "mypy>=1.14,<2"
 ]
 
 [tool.pytest.ini_options]
@@ -35,9 +35,4 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
-
-[tool.mypy]
-python_version = "3.11"
-strict = true
-ignore_missing_imports = true
+target-version = "py312"

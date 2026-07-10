@@ -1,32 +1,48 @@
 from functools import lru_cache
-from pydantic import Field
+from typing import Literal
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Application settings loaded from environment variables."""
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
-
-    app_name: str = "observability-backend"
+    app_name: str = "production-fastapi-service"
     environment: str = "local"
     debug: bool = False
-    api_v1_prefix: str = "/api/v1"
-    database_url: str
-    bigquery_project: str
-    bigquery_dataset: str
-    redis_url: str = "redis://localhost:6379/0"
-    tyk_shared_secret: str = Field(default="change-me", repr=False)
-    allowed_origins: str = "http://localhost:3000"
-    otel_enabled: bool = False
+    api_prefix: str = "/api/v1"
 
-    @property
-    def cors_origins(self) -> list[str]:
-        """Return parsed CORS origins."""
-        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+    jwt_secret: str = "local-secret-that-is-at-least-32-characters"
+    jwt_algorithm: str = "HS256"
+    jwt_issuer: str = "production-fastapi-service"
+    jwt_audience: str = "production-fastapi-clients"
+    jwt_access_token_minutes: int = 30
+
+    postgres_enabled: bool = False
+    postgres_dsn: str = "postgresql+asyncpg://app:app@localhost:5432/app"
+
+    bigquery_enabled: bool = False
+    gcp_project_id: str | None = None
+    bigquery_dataset: str = "observability"
+    bigquery_log_table: str = "application_logs"
+
+    dependency_startup_policy: Literal["fail_open", "fail_closed"] = "fail_open"
+    log_level: str = "INFO"
+    cors_origins: list[str] = ["http://localhost:3000"]
+
+    otel_enabled: bool = False
+    otel_service_name: str = "production-fastapi-service"
+    otel_exporter_otlp_endpoint: str = "http://localhost:4317"
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def validate_secret(cls, value: str) -> str:
+        if len(value) < 32:
+            raise ValueError("JWT_SECRET must contain at least 32 characters")
+        return value
 
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return cached settings instance."""
-    return Settings()  # type: ignore[call-arg]
+    return Settings()

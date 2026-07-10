@@ -1,44 +1,84 @@
 from dataclasses import dataclass
-from fastapi import Header, HTTPException, status
-from app.core.exceptions import PermissionDenied
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import jwt
+from jwt import InvalidTokenError
+from pwdlib import PasswordHash
+
+from app.core.exceptions import InvalidAccessTokenError
+from app.domain.models.role import Role
+
+_password_hash = PasswordHash.recommended()
 
 
-@dataclass(frozen=True)
-class CurrentUser:
-    """Authenticated user context propagated by Tyk."""
-
-    user_id: str
-    email: str
-    tenant_id: str
-    roles: tuple[str, ...]
+@dataclass(frozen=True, slots=True)
+class TokenClaims:
+    user_id: UUID
+    username: str
+    roles: frozenset[Role]
 
 
-ROLE_PERMISSIONS: dict[str, set[str]] = {
-    "admin": {"logs:read", "metrics:read", "traces:read", "agents:read", "cost:read", "authz:admin"},
-    "viewer": {"logs:read", "metrics:read", "traces:read", "agents:read"},
-    "finops": {"cost:read", "metrics:read"},
-}
+class PasswordService:
+    @staticmethod
+    def hash(password: str) -> str:
+        return _password_hash.hash(password)
+
+    @staticmethod
+    def verify(password: str, hashed_password: str) -> bool:
+        return _password_hash.verify(password, hashed_password)
 
 
-async def get_current_user(
-    x_tyk_user_id: str | None = Header(default=None),
-    x_tyk_email: str | None = Header(default=None),
-    x_tyk_tenant_id: str | None = Header(default=None),
-    x_tyk_roles: str | None = Header(default="viewer"),
-) -> CurrentUser:
-    """Build current user context from trusted Tyk headers.
+class JwtService:
+    def __init__(
+        self,
+        *,
+        secret: str,
+        algorithm: str,
+        issuer: str,
+        audience: str,
+        access_token_minutes: int,
+    ) -> None:
+        self.secret = secret
+        self.algorithm = algorithm
+        self.issuer = issuer
+        self.audience = audience
+        self.access_token_minutes = access_token_minutes
 
-    In production, only accept these headers from Tyk/private network. Do not
-    expose FastAPI directly to the browser without gateway-level protection.
-    """
-    if not x_tyk_user_id or not x_tyk_email or not x_tyk_tenant_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing Tyk identity")
-    roles = tuple(role.strip() for role in (x_tyk_roles or "viewer").split(",") if role.strip())
-    return CurrentUser(user_id=x_tyk_user_id, email=x_tyk_email, tenant_id=x_tyk_tenant_id, roles=roles)
+    def create_access_token(self, user_id: UUID, username: str, roles: frozenset[Role]) -> str:
+        now = datetime.now(UTC)
+        return jwt.encode(
+            {
+                "sub": str(user_id),
+                "username": username,
+                "roles": [role.value for role in roles],
+                "iat": now,
+                "nbf": now,
+                "exp": now + timedelta(minutes=self.access_token_minutes),
+                "iss": self.issuer,
+                "aud": self.audience,
+                "type": "access",
+            },
+            self.secret,
+            algorithm=self.algorithm,
+        )
 
-
-def require_permission(user: CurrentUser, permission: str) -> None:
-    """Raise if user does not have the required permission."""
-    permissions = set().union(*(ROLE_PERMISSIONS.get(role, set()) for role in user.roles))
-    if permission not in permissions:
-        raise PermissionDenied(permission)
+    def decode_access_token(self, token: str) -> TokenClaims:
+        try:
+            payload = jwt.decode(
+                token,
+                self.secret,
+                algorithms=[self.algorithm],
+                issuer=self.issuer,
+                audience=self.audience,
+                options={"require": ["sub", "exp", "iat", "iss", "aud"]},
+            )
+            if payload.get("type") != "access":
+                raise InvalidAccessTokenError()
+            return TokenClaims(
+                user_id=UUID(payload["sub"]),
+                username=str(payload["username"]),
+                roles=frozenset(Role(role) for role in payload.get("roles", [])),
+            )
+        except (InvalidTokenError, KeyError, ValueError) as exc:
+            raise InvalidAccessTokenError() from exc

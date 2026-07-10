@@ -1,82 +1,141 @@
-# FastAPI Observability Dashboard Backend Scaffold
+# FastAPI Production Scaffold — Exact Recommended Structure
 
-Production-quality scaffold for an observability dashboard backend supporting logs, traces, metrics, sessions, token/cost analytics, and AI agent details.
+This version follows the previously recommended production structure.
 
-## Stack
-
-- FastAPI with OpenAPI docs enabled at `/docs` and `/redoc`
-- SQLAlchemy 2 async + Alembic for authz/config DB
-- Google BigQuery repository layer for observability data
-- Tyk gateway header/JWT integration hooks
-- RBAC permission checks with tenant isolation
-- Structured JSON logging
-- OpenTelemetry FastAPI instrumentation
-- Redis-ready cache abstraction
-- Pytest-ready test structure
-
-## Architecture
+## Project structure
 
 ```text
-React UI -> Tyk Gateway -> FastAPI API Layer -> Service Layer -> Repository Layer -> SQL DB / BigQuery
+app/
+├── api/
+│   ├── dependencies/
+│   │   ├── authentication.py
+│   │   └── authorization.py
+│   ├── routes/
+│   │   ├── auth.py
+│   │   ├── users.py
+│   │   ├── logs.py
+│   │   └── health.py
+│   ├── error_handlers.py
+│   ├── error_responses.py
+│   ├── schemas.py
+│   └── router.py
+├── core/
+│   ├── error_codes.py
+│   ├── exceptions.py
+│   ├── logging.py
+│   ├── telemetry.py
+│   ├── security.py
+│   └── config.py
+├── domain/
+│   ├── exceptions.py
+│   ├── models/
+│   │   ├── user.py
+│   │   ├── log_entry.py
+│   │   └── role.py
+│   ├── repositories/
+│   │   ├── user_repository.py
+│   │   └── log_repository.py
+│   └── services/
+│       ├── auth_service.py
+│       ├── user_service.py
+│       └── log_service.py
+├── infrastructure/
+│   ├── database/
+│   │   ├── exceptions.py
+│   │   ├── models.py
+│   │   ├── session.py
+│   │   └── repositories/
+│   │       ├── postgres_user_repository.py
+│   │       ├── bigquery_log_repository.py
+│   │       ├── in_memory_user_repository.py
+│   │       └── in_memory_log_repository.py
+│   ├── http/
+│   │   ├── clients/
+│   │   │   └── base_client.py
+│   │   └── exceptions.py
+│   ├── messaging/
+│   │   └── publisher.py
+│   ├── cache/
+│   │   └── cache.py
+│   └── container.py
+├── middleware/
+│   ├── request_context.py
+│   ├── access_log.py
+│   └── security_headers.py
+└── main.py
 ```
 
-## Design patterns used
+## APIs
 
-| Pattern | Usage |
-|---|---|
-| Repository | Isolates SQL/BigQuery access from business logic |
-| Service Layer | Keeps business rules outside API routes |
-| Dependency Injection | FastAPI dependencies provide DB session, user context, services |
-| DTO / Schema | Pydantic models define input/output contracts |
-| Policy / Guard | Centralized permission checks |
-| Factory | App creation through `create_app()` |
-| Unit of Work-lite | Request-scoped DB sessions |
+| Endpoint | Purpose | Permission |
+|---|---|---|
+| `POST /api/v1/auth/token` | Login and JWT issuance | Public |
+| `GET /api/v1/users/me` | Current authenticated user | `user:read:self` |
+| `POST /api/v1/logs` | Create a log | `log:create` |
+| `GET /api/v1/logs` | Search/list logs | `log:read` |
+| `GET /api/v1/health/live` | Liveness | Public |
+| `GET /api/v1/health/ready` | Readiness | Public |
 
-## Run locally
+## Persistence
+
+- PostgreSQL stores users, password hashes, status, and roles.
+- BigQuery stores logs.
+- In-memory repositories are selected when a database is disabled.
+- With `DEPENDENCY_STARTUP_POLICY=fail_open`, unavailable databases fall back to memory.
+- With `fail_closed`, startup fails.
+
+## Local run
 
 ```bash
 cp .env.example .env
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -e .[dev]
+source .venv/bin/activate
+pip install -e ".[dev]"
 uvicorn app.main:app --reload
 ```
 
-Open:
+Windows activation:
 
-- Swagger: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-- Health: http://localhost:8000/health
-
-## Docker
-
-```bash
-docker compose up --build
+```powershell
+.venv\Scripts\activate
 ```
 
-## Migrations
+Open `http://localhost:8000/docs`.
+
+## Mock users
+
+| Username | Password | Role |
+|---|---|---|
+| `admin` | `AdminPass123!` | admin |
+| `auditor` | `AuditorPass123!` | auditor |
+| `user` | `UserPass123!` | user |
+
+## RBAC
+
+| Role | Permissions |
+|---|---|
+| admin | all |
+| auditor | `log:read`, `user:read:self` |
+| user | `log:create`, `user:read:self` |
+
+## Test
 
 ```bash
-alembic revision --autogenerate -m "init"
-alembic upgrade head
+pytest -q --cov=app
 ```
 
-## API examples
+## Important production extensions
 
-```bash
-curl -H "x-tyk-user-id: demo-user" \
-     -H "x-tyk-email: demo@example.com" \
-     -H "x-tyk-tenant-id: tenant-a" \
-     -H "x-tyk-roles: admin" \
-     "http://localhost:8000/api/v1/logs?service=payments&limit=20"
-```
+The scaffold includes explicit extension points for HTTP clients, messaging, and cache.
+Before production, add:
 
-## Production notes
-
-1. Put FastAPI behind Tyk only. Do not expose the app directly to the internet.
-2. Configure Tyk to inject trusted identity headers or validated JWT claims.
-3. Enforce tenant filters in every BigQuery query.
-4. Use BigQuery dry runs for expensive queries.
-5. Store authz data in SQL DB and observability data in BigQuery.
-6. Use Secret Manager or Vault for secrets.
-7. Enable OpenTelemetry exporter for your environment.
+- Alembic migrations
+- OIDC/JWKS or asymmetric JWT signing
+- Redis idempotency and rate limiting
+- Pub/Sub buffering for high-volume logs
+- circuit breakers and retry budgets
+- secret manager integration
+- Terraform for BigQuery and IAM
+- OTLP TLS and authentication
+- audit logging and PII redaction
+- real PostgreSQL and BigQuery integration tests

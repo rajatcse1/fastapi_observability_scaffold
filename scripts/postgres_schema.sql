@@ -1,0 +1,12 @@
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username VARCHAR(100) NOT NULL UNIQUE,
+  email VARCHAR(320) NOT NULL UNIQUE,
+  hashed_password VARCHAR(500) NOT NULL,
+  roles VARCHAR(30)[] NOT NULL DEFAULT ARRAY['user']::VARCHAR[],
+  is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE INDEX IF NOT EXISTS ix_users_username ON users(username);

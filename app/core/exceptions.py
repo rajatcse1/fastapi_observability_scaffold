@@ -1,43 +1,76 @@
-from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from typing import Any
+
+from app.core.error_codes import ErrorCode
 
 
-class AppException(Exception):
-    """Base class for domain-aware application exceptions."""
-
-    def __init__(self, code: str, message: str, status_code: int = 400) -> None:
+class ApplicationError(Exception):
+    def __init__(
+        self,
+        *,
+        code: ErrorCode,
+        message: str,
+        status_code: int,
+        details: list[dict[str, Any]] | None = None,
+        retryable: bool = False,
+    ) -> None:
+        super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
-        super().__init__(message)
+        self.details = details or []
+        self.retryable = retryable
 
 
-class PermissionDenied(AppException):
-    """Raised when a user lacks a required permission."""
-
-    def __init__(self, permission: str) -> None:
-        super().__init__("permission_denied", f"Missing permission: {permission}", 403)
-
-
-def register_exception_handlers(app: FastAPI) -> None:
-    """Register centralized exception handlers."""
-
-    @app.exception_handler(AppException)
-    async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={
-                "error": {"code": exc.code, "message": exc.message},
-                "request_id": getattr(request.state, "request_id", None),
-            },
+class AuthenticationError(ApplicationError):
+    def __init__(self, message: str = "Valid authentication credentials are required") -> None:
+        super().__init__(
+            code=ErrorCode.AUTHENTICATION_REQUIRED,
+            message=message,
+            status_code=401,
         )
 
-    @app.exception_handler(Exception)
-    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        return JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={
-                "error": {"code": "internal_server_error", "message": "Unexpected server error"},
-                "request_id": getattr(request.state, "request_id", None),
-            },
+
+class InvalidCredentialsError(ApplicationError):
+    def __init__(self) -> None:
+        super().__init__(
+            code=ErrorCode.INVALID_CREDENTIALS,
+            message="Invalid username or password",
+            status_code=401,
+        )
+
+
+class InvalidAccessTokenError(ApplicationError):
+    def __init__(self) -> None:
+        super().__init__(
+            code=ErrorCode.INVALID_ACCESS_TOKEN,
+            message="The access token is invalid or expired",
+            status_code=401,
+        )
+
+
+class AuthorizationError(ApplicationError):
+    def __init__(self) -> None:
+        super().__init__(
+            code=ErrorCode.PERMISSION_DENIED,
+            message="You do not have permission to perform this operation",
+            status_code=403,
+        )
+
+
+class ResourceNotFoundError(ApplicationError):
+    def __init__(self, message: str = "The requested resource was not found") -> None:
+        super().__init__(
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message=message,
+            status_code=404,
+        )
+
+
+class DependencyUnavailableError(ApplicationError):
+    def __init__(self, message: str = "A required service is temporarily unavailable") -> None:
+        super().__init__(
+            code=ErrorCode.DEPENDENCY_UNAVAILABLE,
+            message=message,
+            status_code=503,
+            retryable=True,
         )

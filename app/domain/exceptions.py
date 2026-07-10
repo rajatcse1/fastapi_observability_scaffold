@@ -1,0 +1,2 @@
+class DomainRuleViolation(Exception):
+    pass
