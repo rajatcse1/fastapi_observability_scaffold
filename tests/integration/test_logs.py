@@ -1,9 +1,9 @@
-from tests.conftest import get_token
+from app.domain.models.role import Role
+from tests.conftest import gateway_headers
 
 
 def test_admin_can_create_and_read_logs(client):
-    token = get_token(client, "admin", "AdminPass123!")
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = gateway_headers("admin", Role.ADMIN)
 
     created = client.post(
         "/api/v1/logs",
@@ -24,10 +24,9 @@ def test_admin_can_create_and_read_logs(client):
 
 
 def test_user_cannot_read_logs(client):
-    token = get_token(client, "user", "UserPass123!")
     response = client.get(
         "/api/v1/logs",
-        headers={"Authorization": f"Bearer {token}"},
+        headers=gateway_headers("user", Role.USER),
     )
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "PERMISSION_DENIED"

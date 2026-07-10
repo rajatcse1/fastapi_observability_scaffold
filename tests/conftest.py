@@ -3,6 +3,8 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
+from app.domain.models.role import Role
+
 os.environ["POSTGRES_ENABLED"] = "false"
 os.environ["BIGQUERY_ENABLED"] = "false"
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-characters"
@@ -18,10 +20,8 @@ def client():
         yield test_client
 
 
-def get_token(client: TestClient, username: str, password: str) -> str:
-    response = client.post(
-        "/api/v1/auth/token",
-        data={"username": username, "password": password},
-    )
-    assert response.status_code == 200, response.text
-    return response.json()["access_token"]
+def gateway_headers(username: str, *roles: Role) -> dict[str, str]:
+    return {
+        "X-Authenticated-User": username,
+        "X-Authenticated-User-Roles": ",".join(role.value for role in roles),
+    }

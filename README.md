@@ -69,12 +69,25 @@ app/
 
 | Endpoint | Purpose | Permission |
 |---|---|---|
-| `POST /api/v1/auth/token` | Login and JWT issuance | Public |
 | `GET /api/v1/users/me` | Current authenticated user | `user:read:self` |
 | `POST /api/v1/logs` | Create a log | `log:create` |
 | `GET /api/v1/logs` | Search/list logs | `log:read` |
 | `GET /api/v1/health/live` | Liveness | Public |
 | `GET /api/v1/health/ready` | Readiness | Public |
+
+## Authentication
+
+Authentication is delegated to the Tyk gateway. The application expects Tyk to validate
+the external credential and forward the authenticated identity with trusted headers:
+
+| Header | Purpose | Required |
+|---|---|---|
+| `X-Authenticated-User` | Registered username | yes |
+| `X-Authenticated-User-Id` | Registered user UUID | no |
+| `X-Authenticated-User-Roles` | Comma-separated roles | no |
+
+Header names can be overridden with `GATEWAY_USER_HEADER`,
+`GATEWAY_USER_ID_HEADER`, and `GATEWAY_USER_ROLES_HEADER`.
 
 ## Persistence
 
@@ -130,7 +143,7 @@ The scaffold includes explicit extension points for HTTP clients, messaging, and
 Before production, add:
 
 - Alembic migrations
-- OIDC/JWKS or asymmetric JWT signing
+- Tyk upstream header allow-listing and spoofing protection
 - Redis idempotency and rate limiting
 - Pub/Sub buffering for high-volume logs
 - circuit breakers and retry budgets

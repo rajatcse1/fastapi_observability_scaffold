@@ -1,11 +1,11 @@
-from tests.conftest import get_token
+from app.domain.models.role import Role
+from tests.conftest import gateway_headers
 
 
 def test_current_user(client):
-    token = get_token(client, "user", "UserPass123!")
     response = client.get(
         "/api/v1/users/me",
-        headers={"Authorization": f"Bearer {token}"},
+        headers=gateway_headers("user", Role.USER),
     )
     assert response.status_code == 200
     assert response.json()["username"] == "user"

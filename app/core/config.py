@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    gateway_user_header: str = "x-authenticated-user"
+    gateway_user_id_header: str = "x-authenticated-user-id"
+    gateway_user_roles_header: str = "x-authenticated-user-roles"
+
     otel_enabled: bool = False
     otel_service_name: str = "production-fastapi-service"
     otel_exporter_otlp_endpoint: str = "http://localhost:4317"

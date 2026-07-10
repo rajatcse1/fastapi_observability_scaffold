@@ -1,11 +1,11 @@
-from tests.conftest import get_token
+from app.domain.models.role import Role
+from tests.conftest import gateway_headers
 
 
 def test_validation_error_does_not_leak_traceback(client):
-    token = get_token(client, "admin", "AdminPass123!")
     response = client.post(
         "/api/v1/logs",
-        headers={"Authorization": f"Bearer {token}"},
+        headers=gateway_headers("admin", Role.ADMIN),
         json={"level": "bad", "message": "", "source": ""},
     )
     assert response.status_code == 422
